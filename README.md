@@ -7,6 +7,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
 
+
+
 **PsyConnect** is a comprehensive web-based platform designed to provide immediate psychological first aid and mental health support to students. It serves as a bridge between students seeking help and professional counselors, while also offering immediate AI-driven support and self-help tools.
 
 ## 🌟 Key Features
