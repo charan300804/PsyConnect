@@ -2,7 +2,7 @@
 'use client';
 
 import { forumPosts } from '@/lib/forum-data';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -66,9 +66,10 @@ const ForumReplies = () => {
 };
 
 
-export default function ForumPostPage({ params }: { params: { id: string } }) {
+export default function ForumPostPage() {
+  const params = useParams<{ id: string }>();
   const { t } = useTranslation();
-  const post = forumPosts.find((p) => p.id === params.id);
+  const post = forumPosts.find((p) => p.id === params?.id);
 
   if (!post) {
     notFound();
