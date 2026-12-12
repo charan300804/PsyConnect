@@ -24,6 +24,8 @@ type NewPostData = {
     authorRole: UserRole;
 }
 
+export const forumPosts: ForumPost[] = [];
+
 export async function addForumPost(data: NewPostData) {
     const newPost = {
         title: data.title,

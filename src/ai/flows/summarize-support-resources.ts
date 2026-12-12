@@ -8,7 +8,7 @@
  * - SummarizeSupportResourceOutput - The return type for the summarizeSupportResource function.
  */
 
-import { model } from '@/lib/gemini';
+import { getGeminiModel } from '@/lib/gemini';
 
 export type SummarizeSupportResourceInput = {
   resourceText: string;
@@ -44,6 +44,10 @@ export async function summarizeSupportResource(
   `;
 
   try {
+    const model = getGeminiModel();
+    if (!model) {
+      return { summary: resourceText.slice(0, 220) + (resourceText.length > 220 ? '...' : '') };
+    }
     const result = await model.generateContent(prompt);
     const response = await result.response;
     const summary = response.text();

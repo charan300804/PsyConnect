@@ -40,7 +40,7 @@ export default function ChatMessage({ message }: ChatMessageProps) {
             : 'bg-gradient-to-br from-primary to-primary/90 text-primary-foreground rounded-2xl rounded-tr-none'
         )}
       >
-        <p>{message.text}</p>
+        <div className="whitespace-pre-wrap">{message.text}</div>
       </div>
     </div>
   );

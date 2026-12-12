@@ -231,6 +231,6 @@ export function useLanguage() {
   return {
     language: 'en',
     region: 'US',
-    setLanguage: () => { },
+    setLanguage: (_lang?: string) => { },
   };
 }

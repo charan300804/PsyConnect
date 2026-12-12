@@ -24,7 +24,7 @@ export default function HomePage() {
         </div>
 
         <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight mb-8 bg-clip-text text-transparent bg-gradient-to-br from-gray-900 via-primary to-gray-600 dark:from-white dark:via-primary/80 dark:to-gray-400 font-headline drop-shadow-sm leading-tight pb-2">
-          Your Mind Matters,<br /> We're Here to Listen.
+          Your Mind Matters,<br /> We&apos;re Here to Listen.
         </h1>
 
         <p className="max-w-[42rem] leading-relaxed text-muted-foreground sm:text-xl sm:leading-8 mb-12 animate-fade-in-up delay-100">
@@ -34,7 +34,7 @@ export default function HomePage() {
         <div className="flex flex-col sm:flex-row gap-5 w-full justify-center animate-fade-in-up delay-200 flex-wrap">
           <Button size="lg" className="rounded-full px-8 h-14 text-lg shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-105 transition-all duration-300" asChild>
             <Link href="/login/student">
-              I'm a Student
+              I&apos;m a Student
               <Brain className="ml-2 h-5 w-5" />
             </Link>
           </Button>

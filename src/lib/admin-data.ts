@@ -35,10 +35,14 @@ export type AppointmentRequest = {
     id: string;
     studentName: string;
     studentId: string;
+    studentEmail?: string;
     date: string;
+    timeSlot?: string;
     reason: string;
-    status: 'Pending' | 'Confirmed' | 'Completed';
+    urgency?: 'Routine' | 'Priority' | 'Urgent';
+    status: 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled';
     counselor: Counselor;
+    persistenceSource?: 'firestore' | 'local';
 }
 
 // This is now a wrapper around the Firestore service

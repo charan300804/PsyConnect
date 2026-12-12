@@ -12,6 +12,8 @@ import { addStudentAssessmentData } from '@/lib/admin-data';
 import { addDays, format, isBefore, parseISO, isValid } from 'date-fns';
 import { useTranslation } from '@/context/language-context';
 import { useAuth } from '@/context/auth-context';
+import { evaluateAssessmentRisk, NON_CLINICAL_DISCLAIMER } from '@/lib/crisis-support';
+import CrisisEscalationBanner from '@/components/safety/crisis-escalation-banner';
 
 export default function TestWizard() {
   const { t } = useTranslation();
@@ -82,6 +84,8 @@ export default function TestWizard() {
         gad7Score,
         ghq12Score,
         assessmentDate: format(new Date(), 'yyyy-MM-dd'),
+      }).catch((error) => {
+        console.error('Failed to persist assessment data to Firestore:', error);
       });
     }
 
@@ -166,11 +170,17 @@ export default function TestWizard() {
             onBack={handleBack}
           />
         );
-      case 4:
+      case 4: {
         const phq9Score = calculateScore(phq9Answers);
         const gad7Score = calculateScore(gad7Answers);
         const ghq12Score = calculateScore(ghq12Answers);
-        const needsSupport = phq9Score >= 10 || gad7Score >= 10;
+        const phq9Item9Score = phq9Answers.phq9 ?? 0;
+        const riskAssessment = evaluateAssessmentRisk({
+          phq9Score,
+          gad7Score,
+          ghq12Score,
+          phq9Item9Score,
+        });
 
         return (
           <Card className="max-w-3xl mx-auto glass border-white/20 dark:border-white/10 shadow-2xl backdrop-blur-md bg-white/40 dark:bg-black/20">
@@ -196,20 +206,22 @@ export default function TestWizard() {
                 </div>
               </div>
 
-              {needsSupport && (
-                <div className="p-6 bg-red-50/50 dark:bg-red-900/10 border border-red-200 dark:border-red-800 rounded-xl flex gap-4 mt-6">
-                  <div className="text-3xl">🛡️</div>
-                  <div>
-                    <h4 className="font-bold text-lg text-red-700 dark:text-red-400 mb-2">{t('support_recommended_title')}</h4>
-                    <p className="text-sm text-red-600/90 dark:text-red-300/90 leading-relaxed">
-                      {t('support_recommended_description')}
-                    </p>
-                  </div>
-                </div>
+              {riskAssessment.requiresEscalation && (
+                <CrisisEscalationBanner
+                  severity={riskAssessment.isUrgentCrisis ? 'critical' : 'elevated'}
+                  title={
+                    riskAssessment.isUrgentCrisis
+                      ? 'Urgent Support & Crisis Resources Recommended'
+                      : t('support_recommended_title')
+                  }
+                  summary={riskAssessment.summary}
+                  triggers={riskAssessment.triggers}
+                  helplines={riskAssessment.helplines}
+                />
               )}
 
-              <p className="text-xs text-center text-muted-foreground pt-4 max-w-lg mx-auto italic">
-                {t('test_results_disclaimer')}
+              <p className="text-xs text-center text-muted-foreground pt-4 max-w-xl mx-auto italic leading-relaxed">
+                {NON_CLINICAL_DISCLAIMER}
               </p>
 
               {!canRetakeTest && (
@@ -227,6 +239,7 @@ export default function TestWizard() {
             </CardFooter>
           </Card>
         );
+      }
       default:
         return null;
     }

@@ -14,13 +14,13 @@ const WELCOME_MESSAGES = [
   "Hi! I'm PsyConnect Assistant. I'm here to support you through whatever you're experiencing. Want to talk about it?"
 ];
 
-export type InitialChatbotPromptInput = {};
+export type InitialChatbotPromptInput = Record<string, never>;
 
 export type InitialChatbotPromptOutput = {
   message: string;
 };
 
-export async function initialChatbotPrompt(input: InitialChatbotPromptInput): Promise<InitialChatbotPromptOutput> {
+export async function initialChatbotPrompt(_input?: InitialChatbotPromptInput): Promise<InitialChatbotPromptOutput> {
   // Select a random message from the list
   const randomMessage = WELCOME_MESSAGES[Math.floor(Math.random() * WELCOME_MESSAGES.length)];
 

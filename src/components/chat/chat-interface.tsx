@@ -1,17 +1,23 @@
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Bot, SendHorizonal, Frown } from 'lucide-react';
+import { Bot, SendHorizonal, Frown, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import ChatMessage from './chat-message';
+import CrisisEscalationBanner from '@/components/safety/crisis-escalation-banner';
 import { initialChatbotPrompt } from '@/ai/flows/initial-chatbot-prompt';
 import { generateChatResponse } from '@/ai/flows/generate-chat-response';
 import { detectUserSentiment } from '@/ai/flows/detect-user-sentiment';
 import { addSentimentData } from '@/lib/admin-data';
+import {
+  detectCrisisSignals,
+  NON_CLINICAL_DISCLAIMER,
+  type CrisisHelpline,
+  type CrisisSeverity,
+} from '@/lib/crisis-support';
 import { Skeleton } from '../ui/skeleton';
 import { useLanguage, useTranslation } from '@/context/language-context';
 
@@ -21,10 +27,17 @@ type Message = {
   text: string | React.ReactNode;
 };
 
+type ActiveEscalation = {
+  severity: Exclude<CrisisSeverity, 'none'>;
+  helplines: CrisisHelpline[];
+  matchedCategories: string[];
+};
+
 export default function ChatInterface() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [activeEscalation, setActiveEscalation] = useState<ActiveEscalation | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { language, region } = useLanguage();
   const { t } = useTranslation();
@@ -60,7 +73,6 @@ export default function ChatInterface() {
 
   useEffect(() => {
     if (scrollAreaRef.current) {
-      // Use `setTimeout` to allow the DOM to update before scrolling
       setTimeout(() => {
         if (scrollAreaRef.current) {
           scrollAreaRef.current.scrollTo({
@@ -70,7 +82,7 @@ export default function ChatInterface() {
         }
       }, 100);
     }
-  }, [messages]);
+  }, [messages, activeEscalation]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,43 +99,58 @@ export default function ChatInterface() {
     setInput('');
     setIsLoading(true);
 
-    try {
-      // Run sentiment detection and response generation in parallel
-      const sentimentPromise = detectUserSentiment({ text: userMessageText }).then(sentimentResult => {
-        // Anonymously store sentiment data. Do not store any user identifiers.
-        addSentimentData({
-          sentiment: sentimentResult.sentiment.toLowerCase() as 'positive' | 'negative' | 'neutral',
-          severity: sentimentResult.severity.toLowerCase() as 'low' | 'medium' | 'high',
-        });
-      }).catch(error => {
-        // Log silently. Don't block the chat if sentiment analysis fails.
-        console.error('Failed to detect user sentiment:', error);
+    // Immediate client-side crisis keyword check so helpline UI appears without waiting for network
+    const localCrisis = detectCrisisSignals(userMessageText);
+    if (localCrisis.requiresEscalation && localCrisis.severity !== 'none') {
+      setActiveEscalation({
+        severity: localCrisis.severity,
+        helplines: localCrisis.helplines,
+        matchedCategories: localCrisis.matchedCategories,
       });
+    }
 
-      const history = newMessages.slice(0, -1).map(m => ({
+    try {
+      const sentimentPromise = detectUserSentiment({ text: userMessageText })
+        .then((sentimentResult) => {
+          addSentimentData({
+            sentiment: sentimentResult.sentiment.toLowerCase() as 'positive' | 'negative' | 'neutral',
+            severity: sentimentResult.severity.toLowerCase() as 'low' | 'medium' | 'high',
+          });
+        })
+        .catch((error) => {
+          console.error('Failed to detect user sentiment:', error);
+        });
+
+      const history = newMessages.slice(0, -1).map((m) => ({
         role: m.role,
         text: typeof m.text === 'string' ? m.text : 'Complex UI Component',
       }));
 
       const responsePromise = generateChatResponse({ text: userMessageText, history, language, region });
 
-      // Wait for both promises to complete
-      const [_, { response }] = await Promise.all([sentimentPromise, responsePromise]);
+      const [, chatResult] = await Promise.all([sentimentPromise, responsePromise]);
+
+      if (chatResult.isCrisisEscalation && chatResult.riskLevel !== 'none') {
+        setActiveEscalation({
+          severity: chatResult.riskLevel,
+          helplines: chatResult.helplines,
+          matchedCategories: localCrisis.matchedCategories,
+        });
+      }
 
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'bot',
-        text: response,
+        text: chatResult.response,
       };
 
       setMessages((prev) => [...prev, botMessage]);
-
     } catch (error) {
       console.error('Failed to generate chat response:', error);
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'bot',
-        text: t('chat_response_error'),
+        text: localCrisis.requiresEscalation ? localCrisis.escalationMessage : t('chat_response_error'),
       };
       setMessages((prev) => [...prev, errorMessage]);
     } finally {
@@ -132,20 +159,35 @@ export default function ChatInterface() {
   };
 
   return (
-    <div className="flex flex-col w-full max-w-3xl mx-auto h-[min(650px,80vh)] glass rounded-3xl overflow-hidden shadow-2xl border-white/20">
-      <div className="p-4 border-b flex items-center gap-3">
-        <Avatar>
-          <AvatarFallback className="bg-primary/20">
-            <Bot className="text-primary" />
-          </AvatarFallback>
-        </Avatar>
-        <div>
-          <h2 className="text-lg font-semibold">{t('chat_assistant_title')}</h2>
-          <p className="text-xs text-muted-foreground">{t('chat_assistant_subtitle')}</p>
+    <div className="flex flex-col w-full max-w-3xl mx-auto h-[min(700px,84vh)] glass rounded-3xl overflow-hidden shadow-2xl border-white/20">
+      <div className="p-4 border-b flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Avatar>
+            <AvatarFallback className="bg-primary/20">
+              <Bot className="text-primary" />
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <h2 className="text-lg font-semibold">{t('chat_assistant_title')}</h2>
+            <p className="text-xs text-muted-foreground">{t('chat_assistant_subtitle')}</p>
+          </div>
         </div>
+        <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-muted text-muted-foreground">
+          <Info className="w-3.5 h-3.5" />
+          Non-Clinical Support
+        </span>
       </div>
+
       <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
         <div className="space-y-4">
+          {activeEscalation && (
+            <CrisisEscalationBanner
+              severity={activeEscalation.severity}
+              helplines={activeEscalation.helplines}
+              compact
+            />
+          )}
+
           {isLoading && messages.length === 0 ? (
             <div className="flex items-start gap-3">
               <Avatar className="w-8 h-8">
@@ -160,9 +202,7 @@ export default function ChatInterface() {
               </div>
             </div>
           ) : messages.length > 0 ? (
-            messages.map((message) => (
-              <ChatMessage key={message.id} message={message} />
-            ))
+            messages.map((message) => <ChatMessage key={message.id} message={message} />)
           ) : (
             <div className="text-center py-16 text-muted-foreground flex flex-col items-center gap-2">
               <Frown />
@@ -185,6 +225,7 @@ export default function ChatInterface() {
           )}
         </div>
       </ScrollArea>
+
       <div className="p-4 border-t">
         <form onSubmit={handleSendMessage} className="flex items-center gap-2">
           <Textarea
@@ -204,8 +245,8 @@ export default function ChatInterface() {
             <SendHorizonal className="w-5 h-5" />
           </Button>
         </form>
-        <p className="text-xs text-muted-foreground mt-2 text-center">
-          {t('chat_disclaimer')}
+        <p className="text-[11px] text-muted-foreground mt-2 text-center leading-relaxed">
+          {NON_CLINICAL_DISCLAIMER}
         </p>
       </div>
     </div>
